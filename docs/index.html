@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>jxif click logger</title>
+  <meta name="description" content="jxif-click-logger — быстровозводимый клик-логер." />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <span class="brand-text">jxif</span>
+    </div>
+    <nav class="nav">
+      <a href="#about">about</a>
+      <a href="#quickstart">quickstart</a>
+      <a href="#architecture">architecture</a>
+      <a href="#api">api</a>
+      <a class="nav-cta" href="https://github.com/andreevdeveloper/jxif-click-logger" target="_blank" rel="noreferrer">github</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="terminal">
+        <div class="terminal-bar">
+          <span class="tbtn"></span><span class="tbtn"></span><span class="tbtn"></span>
+          <span class="terminal-title">/dev/jxif · click logger</span>
+        </div>
+
+        <div class="terminal-body">
+<pre class="ascii" id="ascii">
+██╗      ██╗ ██╗███████╗
+██║  ██╗ ██║ ██║██╔════╝
+██║ ██╔╝ ██║ ██║█████╗
+██║██╔╝  ██║ ██║██╔══╝
+╚███╔╝   ╚████╔╝██║
+ ╚══╝     ╚═══╝ ╚═╝
+
+⟦ j x i f ⟧  ::  click-logger subsystem
+</pre>
+
+          <div class="bootline">
+            <span class="prompt">jxif@logger</span><span class="sep">:</span><span class="path">~</span><span class="sep">$</span>
+            <span class="type" id="type"></span><span class="cursor" aria-hidden="true">█</span>
+          </div>
+
+          <div class="hero-actions">
+            <a class="btn" href="https://github.com/andreevdeveloper/jxif-click-logger" target="_blank" rel="noreferrer">
+              open repository
+            </a>
+            <button class="btn btn-ghost" id="copyRun" type="button">
+              copy: docker compose up --build
+            </button>
+          </div>
+
+          <p class="muted">
+            логер переходов по ссылкам: fastapi (admin+tracker), postgre, docker, js front.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid" id="about">
+      <div class="card">
+        <h2>what it does</h2>
+        <ul>
+          <li>создаёт tracking-ссылки по коду</li>
+          <li>логирует переходы (UA, IP, referer, headers, query)</li>
+          <li>опционально собирает client-side инфу через <code>?js=1</code> (beacon)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>links</h2>
+        <ul>
+          <li><a href="https://github.com/andreevdeveloper/jxif-click-logger" target="_blank" rel="noreferrer">GitHub project</a></li>
+          <li><a href="#quickstart">Quickstart</a></li>
+          <li><a href="#architecture">Architecture</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="card" id="quickstart">
+      <h2>quickstart</h2>
+      <div class="codeblock">
+        <div class="codehead">run</div>
+        <pre><code id="runCmd">docker compose up --build</code></pre>
+      </div>
+
+      <div class="grid-3">
+        <div class="mini">
+          <div class="k">frontend</div>
+          <div class="v"><code>http://localhost:8080</code></div>
+        </div>
+        <div class="mini">
+          <div class="k">admin docs</div>
+          <div class="v"><code>http://localhost:8001/docs</code></div>
+        </div>
+        <div class="mini">
+          <div class="k">tracker health</div>
+          <div class="v"><code>http://localhost:8000/health</code></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="architecture">
+      <h2>architecture</h2>
+      <div class="diagram">
+<pre>
+┌──────────────┐        ┌──────────────────┐
+│  frontend    │  HTTP  │   admin-service   │
+│  (static)    ├───────►│  links + clicks   │
+└──────────────┘        └─────────┬────────┘
+                                  │ SQL
+                                  ▼
+                            ┌───────────┐
+                            │ Postgres   │
+                            └─────┬─────┘
+                                  ▲
+                                  │ SQL
+┌──────────────┐   redirect/log   │
+│ user click   ├──────────────────┘
+└──────┬───────┘
+       │
+       ▼
+┌──────────────────┐
+│ tracker-service   │
+│ /t/{code}         │
+│ /t/{code}?js=1    │
+└──────────────────┘
+</pre>
+      </div>
+      <p class="muted">
+        микросервисы разнесены, запуск через docker-compose. для “жёсткого” продакшена можно добавить очередь и воркер.
+      </p>
+    </section>
+
+    <section class="grid" id="api">
+      <div class="card">
+        <h2>admin api</h2>
+        <ul>
+          <li><code>POST /links</code> — создать ссылку</li>
+          <li><code>GET /links</code> — список ссылок</li>
+          <li><code>GET /clicks?code=...</code> — клики</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>tracker</h2>
+        <ul>
+          <li><code>GET /t/{code}</code> — лог + редирект</li>
+          <li><code>GET /t/{code}?js=1</code> — лог + client beacon + редирект</li>
+          <li><code>POST /clicks/{id}/client</code> — приём client-side инфы</li>
+        </ul>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="muted">© jxif · click logger</div>
+      <div class="muted">
+        <a href="https://github.com/andreevdeveloper/jxif-click-logger" target="_blank" rel="noreferrer">andreevdeveloper/jxif-click-logger</a>
+      </div>
+    </footer>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>
